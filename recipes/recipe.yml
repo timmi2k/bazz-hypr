@@ -195,8 +195,17 @@ modules:
         # errornointernet (0.3.1^856) ahead of ririko66z (0.2.1^713). So the
         # candidate built against Qt 6.11 is chosen automatically.
         - quickshell-git
-        # matugen is in Fedora 44 itself.
-        - matugen
+        # matugen has to be 4.x: switchwall.sh in both shells passes
+        # --source-color-index 0, which 4.0 added. Fedora only has 3.1 (even
+        # in Rawhide), which rejects the flag and exits before writing
+        # colors.json. Terra builds 4.x from source and signs it; Bazzite ships
+        # Terra's repo file and key but leaves the repo disabled, so repo:
+        # enables it for this one package. matugen only needs glibc and libgcc,
+        # both already in the base, so the pinning that broke quickshell-git
+        # above is harmless here. install-dots.sh fails the build without 4.x.
+        - repo: terra
+          packages:
+            - matugen
         # --- Screenshot / Screencapture ---
         - hyprshot
         - slurp

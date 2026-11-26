@@ -412,7 +412,7 @@ directory behaves the same on an update.
 | `~/.config/hypr/hyprland.lua` | upstream | no — always refreshed, old copy kept as `.bak` |
 | `~/.config/hypr/monitors.lua` | nwg-displays | yes |
 | `~/.config/quickshell/ii/` | upstream | no — replaced wholesale |
-| `~/.config/quickshell/end4-pC/` | git checkout | yes — `git pull` it yourself |
+| `~/.config/quickshell/end4-pC/` | git checkout | yes — update it yourself, see [Updating](#updating) |
 | `~/.config/fish`, `kitty`, `Kvantum`, `kdeglobals`, … | you | yes — only created when absent |
 | `~/.config/autostart/*.desktop` | you | **yes** — never touched by this image |
 | `~/.local/state/quickshell/.venv` | image | copied when absent |
@@ -535,11 +535,24 @@ upstream-owned parts of your home. Your `custom/` files and `shellOverrides/`
 are left alone.
 
 **end4-pC** — `~/.config/quickshell/end4-pC` is a real git checkout, so you do
-not have to wait for a new image:
+not have to wait for a new image. The easy way is the shell's own
+**Settings → Update dots**: it clones upstream end4-pC afresh over that folder
+and restarts the shell. The image patches nothing in that folder, so nothing is
+lost by it.
+
+By hand works too, but the copy the image seeds sits on the pinned commit
+rather than on a branch, so switch to the branch first:
 
 ```bash
+git -C ~/.config/quickshell/end4-pC switch main
 git -C ~/.config/quickshell/end4-pC pull
 ```
+
+A copy seeded by an image from before matugen 4 still has `switchwall.sh`
+edited (the image used to strip `--source-color-index` at build time). Then
+`switch` refuses, and with matugen 4 the colours stop changing. Press
+*Update dots* once, or run `git -C ~/.config/quickshell/end4-pC restore .`
+before the two commands above.
 
 Then `Ctrl+Super+R`. To go back, `git -C … reset --hard <old-sha>`.
 
@@ -710,20 +723,24 @@ cast**, so widgets come out greyscale. `scheme-neutral` is the middle ground —
 a faint hue, heavily desaturated. If the goal is "less warm" rather than "no
 colour", a different wallpaper is usually the better lever than a duller scheme.
 
-**Do not pin `accentColor` unless you mean it.** Setting it to a fixed hex locks
-the source colour, and from then on `switchwall.sh` calls
-`matugen color hex …` instead of `matugen image …` — so changing the wallpaper
-no longer changes the palette, and the Settings grid appears to do nothing to
-the hue. It looks exactly like the theming has broken. To undo it:
+**A picked accent colour stays until you pick a wallpaper.** The colorize button
+next to the palette grid (it runs hyprpicker) stores the colour as
+`accentColor`, and from then on `switchwall.sh` calls `matugen color hex …`
+instead of `matugen image …`. The grid still switches the scheme, but every
+scheme is derived from that one colour, so a near-grey pick makes them all look
+alike. Choosing a wallpaper in the selector clears the accent again. To clear it
+and keep the wallpaper:
 
 ```bash
-jq '.appearance.palette.accentColor = ""' \
-  ~/.config/illogical-impulse/config.json > /tmp/c.json \
-  && mv /tmp/c.json ~/.config/illogical-impulse/config.json
-matugen image "$(jq -r '.background.wallpaperPath' ~/.config/illogical-impulse/config.json)"
+~/.config/quickshell/end4-pC/scripts/colors/switchwall.sh --noswitch --color clear
 ```
 
-Then `Ctrl+Super+R`.
+(`quickshell/ii/…` for the original shell.)
+
+**A named scheme overrides all of this.** In current end4-pC (the pinned commit
+does not have named schemes yet; *Update dots* brings them), while a named
+scheme such as Rosé Pine is selected, picking a wallpaper leaves the colours alone and the
+colorize button is hidden. Switch the scheme back to *Material* first.
 
 One more thing about editing that file by hand: the running shell keeps its own
 copy of the config in memory and writes it back, so an edit made while the shell
@@ -860,8 +877,16 @@ packages = ["quickshell-git", "matugen"]
 Quickshell COPR such as `errornointernet/quickshell` would be a double install —
 except that is exactly what this image ends up using, for the Qt reason below.
 
-`matugen` is in Fedora 44 itself by now; the RPM from `end-4/ii-package-builds`
-that the upstream installer downloads is not needed.
+`matugen` has to be **4.x**. Both shells call it with `--source-color-index 0`,
+a flag matugen 4.0 added; Fedora only ships 3.1, which rejects the flag and
+exits before writing `colors.json`, so no colour change reaches the shell.
+Earlier images stripped the flag at build time instead, and the shell's own
+*Update dots* button undid that by re-cloning end4-pC. The image now installs
+matugen from **Terra**: built from the upstream source, signed with the Terra
+key Bazzite already trusts for a good number of its own packages. Bazzite keeps
+that repo disabled, and the recipe enables it for this one package only. The
+RPM that upstream's Fedora installer downloads from `end-4/ii-package-builds`
+is not used: it is unsigned and replaced in place on every rebuild.
 
 ## Is a Python venv still needed?
 
@@ -1273,8 +1298,8 @@ Both configurations start and render. `qs -c ii` shows only first-run messages
 
 `qs -c end4-pC` had two extra warnings. One is gone: `filterDuplicatePlayers is
 not defined` was fixed upstream in PR #109, which defines the function in
-`modules/ii/sidebarRight/SidebarRightContent.qml`. A `git pull` in
-`~/.config/quickshell/end4-pC` picks it up.
+`modules/ii/sidebarRight/SidebarRightContent.qml`. Updating end4-pC picks it
+up, see [Updating](#updating).
 
 The other remains: `Cannot assign to read-only property "mirrored"`. Qt 6.11
 made that property read-only, and upstream still assigns to it — behind a

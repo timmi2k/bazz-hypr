@@ -5,8 +5,9 @@ set -euo pipefail
 # into the image at a pinned commit.
 #
 # Why keep the .git directory? So that the first boot can copy a real git
-# checkout into $HOME. The user can then update the shell themselves via
-# `git pull`, without waiting for a new image.
+# checkout into $HOME. The user can then update the shell themselves (the
+# shell's "Update dots", or `git switch main && git pull`), without waiting for
+# a new image.
 #
 # Updating = bump the two SHAs here and rebuild.
 
@@ -44,19 +45,28 @@ test -f "$SHARE/dots-hyprland/sdata/uv/requirements.txt" \
 test -f "$SHARE/end4-pC/shell.qml" \
     || { echo "ERROR: end4-pC/shell.qml missing - end4-pC structure changed"; exit 1; }
 
-# matugen comes from Fedora, which ships 3.x. switchwall.sh in both shells still
-# passes --source-color-index 0, a 2.x flag that 3.x rejects: matugen exits
-# before writing colors.json, so no scheme or accent change reaches the shell
-# any more. Drop the flag, and fail the build if the call ever moves somewhere
-# this sed does not reach.
+# switchwall.sh in both shells passes --source-color-index 0, a flag matugen 4.0
+# added. 3.x rejects it and exits before writing colors.json, so no scheme or
+# accent change reaches the shell; 4.x without it stops at a "pick a colour"
+# prompt, which fails when the shell runs switchwall without a terminal. So the
+# recipe installs matugen 4 from Terra (Fedora only has 3.1). skip-unavailable
+# would hide a missing package and Terra keeps only its newest build, so check
+# it here rather than pinning a version. A 5.x fails on purpose: check that its
+# command line still matches switchwall.sh before allowing it.
+mver="$(rpm -q --qf '%{VERSION}' matugen)" \
+    || { echo "ERROR: matugen is not installed"; exit 1; }
+case "$mver" in
+    4.*) ;;
+    *) echo "ERROR: matugen $mver installed, switchwall.sh needs 4.x"; exit 1 ;;
+esac
 for f in "$SHARE/dots-hyprland/dots/.config/quickshell/ii/scripts/colors/switchwall.sh" \
          "$SHARE/end4-pC/scripts/colors/switchwall.sh"; do
-    sed -i 's/matugen_args=(--source-color-index 0)/matugen_args=()/' "$f"
-    if grep -q -- '--source-color-index' "$f"; then
-        echo "ERROR: $f still passes --source-color-index to matugen"
+    if ! grep -q -- '--source-color-index' "$f"; then
+        echo "ERROR: $f no longer passes --source-color-index; matugen 4 needs it without a terminal"
         exit 1
     fi
 done
+echo ">>> $(rpm -q matugen) from $(rpm -q --qf '%{VENDOR}' matugen)"
 
 # Hyprland 0.57 enforces decoration.shadow.render_power in 1-4 and puts up a
 # config error for anything above; older releases clamped silently. Upstream
@@ -110,8 +120,12 @@ diff --git a/dots/.config/hypr/hyprland/keybinds.lua b/dots/.config/hypr/hyprlan
 PATCH
 
 # Version stamp for the first-boot service: when it changes, bazz-hypr-seed
-# re-syncs the upstream configuration in HOME.
-printf '%s\n' "${DOTS_SHA}+${PC_SHA}" > "$SHARE/dots-version"
+# re-syncs the upstream configuration in HOME. "+matugen4" forces one re-sync
+# for the switch to matugen 4: the copy of ii in HOME still has the
+# --source-color-index flag stripped by earlier images. The seed never touches
+# an existing end4-pC checkout, so an old seeded one needs "Update dots" once
+# (README, "Updating").
+printf '%s\n' "${DOTS_SHA}+${PC_SHA}+matugen4" > "$SHARE/dots-version"
 
 echo ">>> Dotfiles are at $SHARE"
 du -sh "$SHARE"/* || true

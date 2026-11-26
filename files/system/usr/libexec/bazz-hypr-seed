@@ -126,7 +126,9 @@ seed_if_missing "$DOTS/.local/share/konsole"  "$DATA/konsole"
 
 # --- 3. end4-pC --------------------------------------------------------------
 # Pure Quickshell config directory (GPL-3.0), requires illogical-impulse.
-# Copied as a real git checkout so that `git pull` works inside it.
+# Copied as a real git checkout so the user can update it in place (the
+# shell's "Update dots", or `git switch main && git pull`; the copy is detached
+# at the pinned commit).
 if [ ! -d "$CONF/quickshell/end4-pC" ] && [ -d "$SHARE/end4-pC" ]; then
     log "installing end4-pC to $CONF/quickshell/end4-pC"
     mkdir -p "$CONF/quickshell"
