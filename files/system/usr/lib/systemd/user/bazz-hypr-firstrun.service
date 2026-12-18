@@ -4,6 +4,9 @@ Documentation=https://github.com/end-4/dots-hyprland
 # Must be finished before a graphical session reads any configuration.
 Before=graphical-session-pre.target
 ConditionPathExists=/usr/share/bazz-hypr/dots-hyprland
+# Not for system accounts. The unit is enabled for every user, so it also ran
+# in the login greeter's user manager (plasmalogin) and seeded that home too.
+ConditionUser=!@system
 
 [Service]
 Type=oneshot
